@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "print-suggestions",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/", "/index.html", "/admin", "/admin.html", "/api/*", "/confirm"] },
+  "kv_namespaces": [
+    // Create with: npx wrangler kv namespace create SUBMISSIONS  (then paste the id here)
+    { "binding": "SUBMISSIONS", "id": "REPLACE_WITH_KV_ID" }
+  ],
+  // Business details are in site.config.json (created from site.config.example.json on first run).
+  // Any Worker var here overrides it, e.g. "GITHUB_REPO" or "EMAIL_FROM".
+  "vars": {}
+  // Secrets (set with `npx wrangler secret put NAME`, never in this file):
+  //   GITHUB_TOKEN      fine-grained token: this repo only, Issues + Contents read/write
+  //   ADMIN_TOKEN       a long random string for /admin.html
+  //   RESEND_API_KEY    if sending confirmation emails through Resend
+  //   TURNSTILE_SECRET  optional, with TURNSTILE_SITE_KEY in vars, for a bot check
+}

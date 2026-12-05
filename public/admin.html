@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin · {{businessName}}</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="hero"><p class="eyebrow">Admin</p><h1>Allowlist and pending submissions</h1></header>
+
+  <main class="card" id="login">
+    <form id="lf">
+      <label>Admin token <input id="tok" type="password" autocomplete="current-password"></label>
+      <button>Open</button>
+      <p id="lmsg" class="err"></p>
+    </form>
+  </main>
+
+  <div id="app" hidden>
+    <main class="card">
+      <h2>Allowlist</h2>
+      <p class="hint">People on this list skip email confirmation; their submissions go straight to GitHub.</p>
+      <form id="af" class="row">
+        <input id="aemail" type="email" placeholder="friend@example.com" required>
+        <button>Add</button>
+      </form>
+      <table><tbody id="allow"></tbody></table>
+    </main>
+    <main class="card">
+      <h2>Waiting for email confirmation</h2>
+      <p class="hint">Approve sends one to GitHub now; "Approve + allow" also adds the sender to the allowlist. Unconfirmed submissions expire after 48 hours.</p>
+      <table>
+        <thead><tr><th>Title</th><th>From</th><th>When</th><th></th></tr></thead>
+        <tbody id="pending"></tbody>
+      </table>
+    </main>
+  </div>
+
+  <script>
+    let token = sessionStorage.getItem("adminToken") || "";
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+    async function api(path, method = "GET", body) {
+      const r = await fetch("/api/admin/" + path, {
+        method, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(out.error || r.status), { status: r.status });
+      return out;
+    }
+
+    async function load() {
+      const [a, p] = await Promise.all([api("allowlist"), api("pending")]);
+      $("allow").innerHTML = a.emails.length ? a.emails.map(e =>
+        `<tr><td>${esc(e)}</td><td><button class="ghost" data-rm="${esc(e)}">Remove</button></td></tr>`).join("")
+        : `<tr><td class="hint">Nobody yet.</td></tr>`;
+      $("pending").innerHTML = p.pending.length ? p.pending.map(s =>
+        `<tr><td><b>${esc(s.title)}</b><br><span class="hint">${esc(s.kind)}${s.files ? ` · ${s.files} file(s)` : ""}</span></td>
+         <td>${esc(s.name)}<br><span class="hint">${esc(s.email)}${s.instagram ? " · @" + esc(s.instagram) : ""}</span></td>
+         <td class="hint">${esc(new Date(s.createdAt).toLocaleString())}</td>
+         <td><div class="actions"><button data-ok="${esc(s.id)}">Approve</button><button data-okallow="${esc(s.id)}">Approve + allow</button><button class="ghost" data-no="${esc(s.id)}">Delete</button></div></td></tr>`).join("")
+        : `<tr><td colspan="4" class="hint">Nothing waiting.</td></tr>`;
+    }
+
+    async function open() {
+      try { await load(); $("login").hidden = true; $("app").hidden = false; sessionStorage.setItem("adminToken", token); }
+      catch (e) { $("lmsg").textContent = e.status === 401 ? "Wrong token." : e.message; }
+    }
+
+    $("lf").onsubmit = (e) => { e.preventDefault(); token = $("tok").value.trim(); open(); };
+    $("af").onsubmit = async (e) => { e.preventDefault(); await api("allowlist", "POST", { email: $("aemail").value }); $("aemail").value = ""; load(); };
+    document.addEventListener("click", async (e) => {
+      const b = e.target.closest("button"); if (!b || !b.dataset) return;
+      try {
+        if (b.dataset.rm) await api("allowlist", "DELETE", { email: b.dataset.rm });
+        else if (b.dataset.ok) await api("approve", "POST", { id: b.dataset.ok });
+        else if (b.dataset.okallow) await api("approve", "POST", { id: b.dataset.okallow, allow: true });
+        else if (b.dataset.no) { if (!confirm("Delete this submission?")) return; await api("reject", "POST", { id: b.dataset.no }); }
+        else return;
+        load();
+      } catch (err) { alert(err.message); }
+    });
+    if (token) open();
+  </script>
+</body>
+</html>

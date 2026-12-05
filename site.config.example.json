@@ -1,0 +1,19 @@
+{
+  "businessName": "Your Business Name",
+  "handle": "@yourhandle",
+  "socialUrl": "https://instagram.com/yourhandle",
+  "heading": "What should I print next?",
+  "intro": "Send me an idea, a link to a model you love, or your own file. I read every one, and the best ones end up on the printer.",
+  "footerNote": "Printed on my own 3D printer",
+  "accentColor": "#6b4fd8",
+  "githubRepo": "your-github-user/your-submissions-repo",
+  "githubBranch": "main",
+  "issueLabels": ["print-request"],
+  "emailFrom": "Your Business Name <prints@yourdomain.com>",
+  "emailReplyTo": "",
+  "showEmailInIssue": true,
+  "rememberConfirmedDays": 90,
+  "maxFiles": 5,
+  "maxTotalMB": 15,
+  "rateLimitPerHour": 5
+}

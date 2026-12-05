@@ -1,0 +1,12 @@
+{
+  "name": "print-suggestions",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/ensure-config.mjs",
+    "dev": "wrangler dev",
+    "predeploy": "node scripts/ensure-config.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": { "wrangler": "^4" }
+}

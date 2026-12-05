@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Suggest a print · {{businessName}}</title>
+  <meta name="description" content="Suggest a 3D print or send your own model to {{businessName}}.">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="hero">
+    <p class="eyebrow">{{businessName}}</p>
+    <h1>{{heading}}</h1>
+    <p class="lede">{{intro}}</p>
+  </header>
+
+  <main class="card">
+    <form id="f" novalidate>
+      <fieldset class="kind">
+        <legend>What are you sending?</legend>
+        <label><input type="radio" name="kind" value="suggestion" checked> An idea or a link</label>
+        <label><input type="radio" name="kind" value="upload"> My own model file</label>
+      </fieldset>
+
+      <label>Title <span class="req">*</span>
+        <input name="title" maxlength="120" required placeholder="e.g. Cable organizer for my desk">
+      </label>
+
+      <label>Describe it
+        <textarea name="description" rows="5" maxlength="5000" placeholder="What is it for, what size, what colour, anything I should know"></textarea>
+      </label>
+
+      <label>Links <span class="hint">(one per line: Printables, MakerWorld, Thingiverse, photos)</span>
+        <textarea name="links" rows="2" maxlength="2000" placeholder="https://"></textarea>
+      </label>
+
+      <label>Files <span class="hint">(up to {{maxFiles}}, {{maxTotalMB}} MB total: STL, 3MF, STEP, images, PDF, ZIP)</span>
+        <input type="file" name="files" multiple accept=".stl,.3mf,.obj,.step,.stp,.f3d,.scad,.gcode,.png,.jpg,.jpeg,.gif,.webp,.heic,.pdf,.txt,.zip">
+      </label>
+
+      <div class="row">
+        <label>Your name
+          <input name="name" maxlength="80" autocomplete="name">
+        </label>
+        <label>Instagram <span class="hint">(optional)</span>
+          <input name="instagram" maxlength="60" placeholder="@yourhandle">
+        </label>
+      </div>
+
+      <label>Email <span class="req">*</span> <span class="hint">(I'll send a confirmation link, no newsletters)</span>
+        <input name="email" type="email" maxlength="200" required autocomplete="email">
+      </label>
+
+      <!-- Honeypot: hidden from people, bots fill it in -->
+      <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+
+      <div id="turnstile"></div>
+
+      <button type="submit" id="btn">Send it</button>
+      <p id="msg" role="status"></p>
+    </form>
+  </main>
+
+  <footer><a href="{{socialUrl}}">{{handle}}</a> · {{footerNote}}</footer>
+
+  <script>
+    const f = document.getElementById("f");
+    const msg = document.getElementById("msg");
+    const btn = document.getElementById("btn");
+    let MAX = {{maxTotalMB}} * 1024 * 1024, MAXF = {{maxFiles}};
+
+    fetch("/api/config").then(r => r.json()).then(cfg => {
+      if (!cfg.turnstileSiteKey) return;
+      const d = document.getElementById("turnstile");
+      d.className = "cf-turnstile";
+      d.dataset.sitekey = cfg.turnstileSiteKey;
+      const s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+      s.async = true;
+      document.head.appendChild(s);
+    }).catch(() => {});
+
+    function show(text, kind) { msg.textContent = text; msg.className = kind || ""; }
+
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const data = new FormData(f);
+      if (!String(data.get("title")).trim()) return show("Please give your print a title.", "err");
+      if (!f.email.checkValidity() || !f.email.value) return show("Please enter a valid email address.", "err");
+      const files = f.files.files;
+      if (files.length > MAXF) return show(`Please attach at most ${MAXF} files.`, "err");
+      let total = 0; for (const x of files) total += x.size;
+      if (total > MAX) return show(`Files are too large (${MAX / 1048576} MB total). Share a link for bigger files.`, "err");
+
+      btn.disabled = true; show("Sending…");
+      try {
+        const r = await fetch("/api/submit", { method: "POST", body: data });
+        const out = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(out.error || "Something went wrong. Please try again.");
+        if (out.status === "published") {
+          f.reset(); show("Got it! Your submission is in. Thank you!", "ok");
+        } else {
+          f.reset(); show("Almost done: check your inbox and click the confirmation link (it works for 48 hours).", "ok");
+        }
+      } catch (err) {
+        show(err.message, "err");
+      } finally {
+        btn.disabled = false;
+        if (window.turnstile) window.turnstile.reset();
+      }
+    });
+  </script>
+</body>
+</html>
