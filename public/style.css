@@ -21,7 +21,8 @@ h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.15; margin: 6px 0 12px; }
 .card { max-width: 640px; margin: 16px auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
 .card.narrow { margin-top: 64px; }
 form { display: grid; gap: 16px; }
-label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
+label { display: block; font-weight: 600; font-size: 15px; }
+label > input, label > textarea { margin-top: 6px; display: block; }
 .hint { font-weight: 400; color: var(--muted); font-size: 13px; }
 .req { color: var(--accent); }
 input, textarea { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; }
@@ -46,3 +47,7 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
 td .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 td button { padding: 6px 10px; font-size: 13px; }
+.previews { display: flex; gap: 8px; flex-wrap: wrap; margin-top: -8px; }
+.previews:empty { display: none; }
+.previews img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+p.hint { margin: -8px 0 0; }

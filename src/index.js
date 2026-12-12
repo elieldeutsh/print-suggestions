@@ -19,6 +19,7 @@ function cfg(env) {
   pick("githubBranch", "GITHUB_BRANCH");
   pick("emailFrom", "EMAIL_FROM");
   pick("businessName", "BUSINESS_NAME");
+  pick("turnstileSiteKey", "TURNSTILE_SITE_KEY");
   if (typeof c.issueLabels === "string") c.issueLabels = c.issueLabels.split(",");
   if (env.ISSUE_LABELS) c.issueLabels = env.ISSUE_LABELS.split(",");
   c.issueLabels = (c.issueLabels || []).map((x) => String(x).trim()).filter(Boolean);
@@ -42,7 +43,7 @@ export default {
     try {
       if (url.pathname === "/api/config" && request.method === "GET") {
         const c = cfg(env);
-        return json({ turnstileSiteKey: env.TURNSTILE_SITE_KEY || null, maxFiles: c.maxFiles, maxTotalMB: c.maxTotalBytes / 1048576 });
+        return json({ turnstileSiteKey: c.turnstileSiteKey || null, maxFiles: c.maxFiles, maxTotalMB: c.maxTotalBytes / 1048576 });
       }
       if (HTML_PAGES[url.pathname] && request.method === "GET") {
         return await renderTemplate(request, env, HTML_PAGES[url.pathname]);
@@ -83,7 +84,13 @@ async function handleSubmit(request, env) {
 
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
 
-  if (env.TURNSTILE_SECRET) {
+  // Turnstile: once a site key is configured the check is required, and a
+  // missing secret blocks submissions rather than silently skipping the check.
+  if (cfg(env).turnstileSiteKey || env.TURNSTILE_SECRET) {
+    if (!env.TURNSTILE_SECRET) {
+      console.error("turnstileSiteKey is set but the TURNSTILE_SECRET secret is missing");
+      return json({ error: "The spam check isn't set up yet. Please try again later." }, 503);
+    }
     const ok = await verifyTurnstile(env, String(form.get("cf-turnstile-response") || ""), ip);
     if (!ok) return json({ error: "The spam check failed. Please reload the page and try again." }, 400);
   }
@@ -363,9 +370,15 @@ async function verifyTurnstile(env, token, ip) {
   body.append("secret", env.TURNSTILE_SECRET);
   body.append("response", token);
   body.append("remoteip", ip);
-  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body });
-  const data = await res.json();
-  return !!data.success;
+  try {
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body });
+    const data = await res.json();
+    if (!data.success) console.log("Turnstile rejected:", JSON.stringify(data["error-codes"] || []));
+    return !!data.success;
+  } catch (err) {
+    console.error("Turnstile check failed:", err);
+    return false;
+  }
 }
 
 async function rateLimit(env, key) {

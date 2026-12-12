@@ -6,6 +6,7 @@
   "intro": "Send me an idea, a link to a model you love, or your own file. I read every one, and the best ones end up on the printer.",
   "footerNote": "Printed on my own 3D printer",
   "accentColor": "#6b4fd8",
+  "turnstileSiteKey": "",
   "githubRepo": "your-github-user/your-submissions-repo",
   "githubBranch": "main",
   "issueLabels": ["print-request"],
