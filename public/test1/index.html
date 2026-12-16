@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Printer inception 3D</title>
+<meta name="claude:search" content="A real-time 3D scene of a desktop 3D printer printing a smaller copy of itself, which prints a smaller copy, while the camera dives endlessly through the levels. The unprinted part of each copy hangs above the bed as a glowing wireframe, the hot layer glows orange, and dust drifts through a light beam. A welcome screen has a button that makes the printer print the suggestion form onto the page layer by layer, and sending it pulls the camera back out.">
+<meta name="description" content="Suggest a 3D print to the3dhusband.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#eef4f0;--mute:#a9c3c2;--acc:#ff6a2b;--cy:#6fe3ff;--glass:#0b1c20b8;--line:#ffffff1f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#071215;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 60% 50%,transparent 45%,#000a 100%)}
+.bars::before,.bars::after{content:"";position:fixed;left:0;right:0;height:5vh;background:#000;z-index:3;pointer-events:none}
+.bars::before{top:0}.bars::after{bottom:0}
+h1{font-family:Syne,Inter,sans-serif;font-weight:800;line-height:1.02;margin:0;font-size:clamp(28px,3.3vw,44px);max-width:14ch}
+.ui{position:fixed;z-index:4;left:max(4vw,16px);top:calc(5vh + clamp(18px,4vh,44px));max-width:min(440px,92vw)}
+.brand{color:var(--acc);font-weight:600;margin:0 0 10px}
+.lede{color:var(--mute);margin:12px 0 0;max-width:40ch}
+form{margin-top:20px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:10px}
+label{font-weight:600;font-size:14px;display:block}
+input{font:inherit;font-size:16px;color:inherit;background:#00000059;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;margin-top:5px}
+input:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{font:inherit;font-weight:700;background:var(--acc);color:#1d0a02;border:0;border-radius:10px;padding:12px 18px;min-height:46px;cursor:pointer;justify-self:start}
+#msg{margin:0;font-size:14px;color:var(--mute);min-height:1.4em}
+.hud{position:fixed;z-index:4;right:max(4vw,16px);bottom:calc(5vh + 18px);text-align:right;color:var(--mute);font-size:13px;line-height:1.5;pointer-events:none}
+.hud b{display:block;font-family:Syne,sans-serif;font-size:clamp(30px,4.6vw,56px);color:var(--ink);line-height:1}
+.hud span{color:var(--acc)}
+.hud .sc{color:var(--cy)}
+#flash{position:fixed;inset:0;z-index:5;background:#fff;opacity:0;pointer-events:none;transition:opacity .6s}
+#load{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:#071215;color:var(--mute);font-size:14px;transition:opacity .8s}
+#load.gone{opacity:0;pointer-events:none}
+@media(max-height:760px) and (min-width:701px){.lede{display:none}}
+@media(max-width:700px){.ui{top:auto;bottom:calc(5vh + 12px)}.lede{display:none}h1{font-size:28px}.hud{top:calc(5vh + 12px);bottom:auto}form{padding:12px}}
+.sheet{position:fixed;z-index:4;left:max(4vw,16px);top:calc(5vh + 16px);bottom:calc(5vh + 16px);width:min(440px,92vw)}
+.paper{height:100%;overflow:auto;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:18px;clip-path:inset(100% 0 0 0);overscroll-behavior:contain}
+.paper form{margin:0;background:none;border:0;padding:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+.paper h2{font-family:Syne,Inter,sans-serif;font-weight:800;font-size:28px;margin:0 0 4px;line-height:1.05}
+.hot{position:absolute;left:-6px;right:-6px;height:3px;bottom:0;background:#ffb36b;box-shadow:0 0 12px 3px #ff6a2b,0 0 30px 8px #ff6a2b88;border-radius:2px;opacity:0;pointer-events:none}
+.hot i{position:absolute;top:-18px;width:16px;height:18px;background:var(--acc);clip-path:polygon(0 0,100% 0,50% 100%);left:0}
+.printing .hot{opacity:1}.printing .hot i{animation:sweep .22s linear infinite alternate}
+@keyframes sweep{to{left:calc(100% - 16px)}}
+fieldset{border:0;padding:0;margin:0;display:flex;gap:8px;flex-wrap:wrap}
+legend{font-weight:600;font-size:14px;margin-bottom:6px}
+.pill{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px;font-weight:500;cursor:pointer}
+.pill input{width:auto;margin:0;accent-color:var(--acc)}
+.pill:has(input:checked){border-color:var(--acc);background:#ff6a2b22}
+textarea{font:inherit;font-size:16px;color:inherit;background:#00000059;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;margin-top:5px;display:block;resize:vertical}
+textarea:focus{outline:2px solid var(--acc);outline-offset:1px}
+input[type=file]{font-size:14px}
+.hint{font-weight:400;color:var(--mute);font-size:13px}.req{color:var(--acc)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.previews{display:flex;gap:6px;flex-wrap:wrap}.previews:empty{display:none}.previews img{width:56px;height:56px;object-fit:cover;border-radius:8px}
+#welcome{transition:opacity .5s,transform .5s}#welcome.out{opacity:0;transform:translateY(-12px);pointer-events:none}
+#go{margin-top:20px;font-size:18px;padding:14px 24px}
+@media(max-width:700px){.sheet{top:auto;height:72vh;left:12px;right:12px;width:auto}.row{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body class="bars">
+<div id="load">Building the printers…</div>
+<canvas id="c" aria-hidden="true"></canvas>
+<div class="vig"></div>
+<div id="flash"></div>
+<div class="ui" id="welcome">
+<p class="brand">the3dhusband</p>
+<h1>A printer printing a printer printing a printer.</h1>
+<p class="lede">Every level down is half the size and twice the print time. Want to suggest something for the top level? The printer will make you a form.</p>
+<button type="button" id="go">Print the form</button>
+</div>
+<div class="sheet" id="sheet" hidden>
+<div class="paper" id="paper">
+<form id="f" novalidate>
+<p class="brand" style="margin:0">Fresh off the bed</p>
+<h2>Suggest a print</h2>
+<fieldset><legend>What are you sending?</legend>
+<label class="pill"><input type="radio" name="kind" value="suggestion" checked> An idea or a link</label>
+<label class="pill"><input type="radio" name="kind" value="upload"> My own model file</label></fieldset>
+<label>What should I print? <span class="req">*</span><input id="title" name="title" maxlength="120" placeholder="For example, a smaller printer" autocomplete="off"></label>
+<label>Describe it<textarea id="description" name="description" rows="3" maxlength="5000" placeholder="What is it for, what size, what colour"></textarea></label>
+<label>Links <span class="hint">one per line</span><textarea id="links" name="links" rows="2" maxlength="2000" placeholder="https://"></textarea></label>
+<label>Photos<input type="file" id="photos" accept="image/*" multiple></label>
+<div id="previews" class="previews"></div>
+<label>Model files <span class="hint">STL, 3MF, STEP, OBJ, PDF or ZIP</span><input type="file" id="models" multiple accept=".stl,.3mf,.obj,.step,.stp,.f3d,.scad,.gcode,.pdf,.txt,.zip"></label>
+<p class="hint" style="margin:0">Up to <span id="mf">5</span> files, <span id="mb">15</span> MB in total.</p>
+<div class="row"><label>Your name<input id="name" name="name" maxlength="80" autocomplete="name"></label>
+<label>Instagram <span class="hint">optional</span><input id="instagram" name="instagram" maxlength="60" placeholder="@yourhandle"></label></div>
+<label>Email <span class="req">*</span> <span class="hint">one confirmation link</span><input id="email" name="email" type="email" maxlength="200" autocomplete="email"></label>
+<div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+<div id="turnstile" hidden></div>
+<button type="submit" id="btn">Send it</button>
+<p id="msg" role="status"></p>
+</form>
+</div>
+<div class="hot" id="hot"><i></i></div>
+</div>
+<div class="hud"><b id="lv">Level 1</b>scale <span class="sc" id="sc">1 : 1</span> · print time <span id="pt">2 h</span></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+{
+const T=THREE, reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cv=document.getElementById('c');
+const R=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio,1.75));
+R.outputColorSpace=T.SRGBColorSpace;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.25;
+R.localClippingEnabled=true;
+const S=new T.Scene();S.background=new T.Color(0x071215);S.fog=new T.FogExp2(0x071215,0.00017);
+const cam=new T.PerspectiveCamera(34,1,5,20000);
+
+// environment for reflections: a dark room with two soft light panels
+{const pm=new T.PMREMGenerator(R),es=new T.Scene();es.background=new T.Color(0x0b1b1f);
+ const box=(c,w,h,x,y,z)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:c,side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m)};
+ box(0xffffff,6,2,0,6,4);box(0xff8a50,3,5,-7,1,-2);box(0x7fe6ff,3,4,7,2,-3);
+ S.environment=pm.fromScene(es,0.04).texture;}
+
+// lights
+S.add(new T.HemisphereLight(0xbfe6ee,0x1a2427,2.2));
+const key=new T.DirectionalLight(0xfff1e0,4.5);key.position.set(-300,1200,1400);S.add(key);
+const rim=new T.DirectionalLight(0xff6a2b,5);rim.position.set(900,300,-900);S.add(rim);
+const fill=new T.DirectionalLight(0x6fe3ff,1.6);fill.position.set(800,-200,800);S.add(fill);
+
+// shared screen texture: shows the idea being printed
+const sc=document.createElement('canvas');sc.width=512;sc.height=160;const sx=sc.getContext('2d');
+const scTex=new T.CanvasTexture(sc);scTex.colorSpace=T.SRGBColorSpace;
+let idea='';
+function drawScreen(){sx.fillStyle='#04110f';sx.fillRect(0,0,512,160);sx.fillStyle='#ff6a2b';sx.font='600 34px Inter,sans-serif';sx.fillText('PRINTING',24,58);sx.fillStyle='#e8fff6';sx.font='500 40px Inter,sans-serif';const t=(idea||'a smaller printer').slice(0,22);sx.fillText(t,24,118);scTex.needsUpdate=true}
+drawScreen();
+
+// glow sprite texture
+const gc=document.createElement('canvas');gc.width=gc.height=128;{const g=gc.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'#fff');r.addColorStop(.25,'#ffb080');r.addColorStop(1,'#ff6a2b00');g.fillStyle=r;g.fillRect(0,0,128,128)}
+const glowTex=new T.CanvasTexture(gc);
+// contact shadow texture
+const shc=document.createElement('canvas');shc.width=shc.height=128;{const g=shc.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'#000c');r.addColorStop(1,'#0000');g.fillStyle=r;g.fillRect(0,0,128,128)}
+const shTex=new T.CanvasTexture(shc);
+
+// ---------- one printer, local units in mm, base bottom-centre at origin ----------
+const K=0.5, BED=new T.Vector3(20,58,0), H=470; // child sits on bed, scaled K
+const P=BED.clone().divideScalar(1-K);        // fixed point of the dive
+const G={
+ base:new T.BoxGeometry(310,44,250),col:new T.BoxGeometry(44,400,44),arm:new T.BoxGeometry(300,26,30),
+ head:new T.BoxGeometry(54,72,60),noz:new T.ConeGeometry(9,22,24),bed:new T.BoxGeometry(200,8,200),
+ spool:new T.TorusGeometry(52,18,20,48),hub:new T.CylinderGeometry(20,20,40,24),scr:new T.PlaneGeometry(90,28),
+ foot:new T.CylinderGeometry(12,14,8,20),strip:new T.BoxGeometry(250,3,2)
+};
+function mats(){return{
+ shell:new T.MeshPhysicalMaterial({color:0xf4f7f4,roughness:.28,clearcoat:.8,clearcoatRoughness:.2,envMapIntensity:1.6}),
+ dark:new T.MeshStandardMaterial({color:0x2c444b,roughness:.4,metalness:.5,envMapIntensity:1.4}),
+ bed:new T.MeshPhysicalMaterial({color:0x1a1f22,roughness:.25,metalness:.8,clearcoat:1}),
+ acc:new T.MeshStandardMaterial({color:0xff6a2b,roughness:.35,emissive:0xff6a2b,emissiveIntensity:.15}),
+ scr:new T.MeshBasicMaterial({map:scTex}),
+ ghost:new T.LineBasicMaterial({color:0x6fe3ff,transparent:true,opacity:.55,depthWrite:false})
+}}
+function buildPrinter(m){
+ const g=new T.Group(),solid=[],add=(geo,mat,x,y,z,parent=g)=>{const o=new T.Mesh(geo,mat);o.position.set(x,y,z);parent.add(o);solid.push(o);return o};
+ add(G.base,m.dark,0,22,0);add(G.strip,m.acc,0,40,126);
+ for(const [x,z] of [[-140,-110],[140,-110],[-140,110],[140,110]])add(G.foot,m.dark,x,4,z);
+ const scr=add(G.scr,m.scr,90,22,125.6);
+ add(G.col,m.shell,-140,244,-80);
+ const gantry=new T.Group();g.add(gantry);
+ add(G.arm,m.shell,10,0,-80,gantry);
+ const head=new T.Group();gantry.add(head);
+ add(G.head,m.shell,0,0,-48,head);add(G.noz,m.acc,0,-47,-40,head).rotation.x=Math.PI;
+ const bed=new T.Group();g.add(bed);
+ add(G.bed,m.bed,BED.x,BED.y-4,0,bed);
+ const sp=add(G.spool,m.acc,-140,500,-80);sp.rotation.y=Math.PI/2;add(G.hub,m.dark,-140,500,-80).rotation.z=Math.PI/2;
+ // filament
+ const fil=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-140,450,-60),new T.Vector3(-60,420,-30),new T.Vector3(0,300,-40)]),20,2.2,6),m.acc);g.add(fil);
+ // ghost wireframe copy of every solid part
+ const ghost=new T.Group();
+ for(const o of solid){const l=new T.LineSegments(new T.EdgesGeometry(o.geometry,25),m.ghost);o.updateMatrixWorld();l.matrixAutoUpdate=false;ghost.add(l);l.userData.src=o}
+ g.add(ghost);
+ // contact shadow
+ const sh=new T.Mesh(new T.PlaneGeometry(520,420),new T.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.5;g.add(sh);
+ return {g,gantry,head,bed,ghost,solid,fil,m,sh};
+}
+// chain of levels, each nested on the bed of the one before
+const N=5,lv=[];
+const root=new T.Group();S.add(root);
+let parent=root;
+for(let i=0;i<N;i++){
+ const m=mats(),p=buildPrinter(m);
+ if(i>0){p.g.position.copy(BED);p.g.scale.setScalar(K)}
+ parent.add(p.g);lv.push(p);parent=p.bed;
+}
+// hot layer glow and nozzle glow
+const glowMat=new T.SpriteMaterial({map:glowTex,color:0xffffff,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
+const nozGlow=new T.Sprite(glowMat);S.add(nozGlow);
+const ring=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0xff7a3a,transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;S.add(ring);
+
+// light beam and dust
+const beam=new T.Mesh(new T.ConeGeometry(900,3200,48,1,true),new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+ uniforms:{c:{value:new T.Color(0x9fe9ff)}},
+ vertexShader:'varying float vY;varying vec3 vN;varying vec3 vV;void main(){vY=uv.y;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+ fragmentShader:'uniform vec3 c;varying float vY;varying vec3 vN;varying vec3 vV;void main(){float f=pow(1.-abs(dot(vN,vV)),2.);float a=(1.-f)*0.06*smoothstep(0.,.9,vY);gl_FragColor=vec4(c,a);}'}));
+beam.position.set(-200,1300,-300);beam.rotation.z=.25;S.add(beam);
+const DN=900,dp=new Float32Array(DN*3);for(let i=0;i<DN;i++){dp[i*3]=(Math.random()-.5)*3000;dp[i*3+1]=(Math.random()-.4)*2200;dp[i*3+2]=(Math.random()-.5)*2400}
+const dg=new T.BufferGeometry();dg.setAttribute('position',new T.BufferAttribute(dp,3));
+const dust=new T.Points(dg,new T.PointsMaterial({size:5,map:glowTex,color:0x9fe9ff,transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true}));S.add(dust);
+
+// clipping planes for the copy being printed
+const below=new T.Plane(new T.Vector3(0,-1,0),0), above=new T.Plane(new T.Vector3(0,1,0),0);
+
+// ---------- dive ----------
+let phase=0,speed=.07,target=.07,kick=0,last=performance.now(),mx=0,my=0,lvShown=-1;
+const Z0=1, TGT=new T.Vector3(10-P.x,(H/2)-P.y+10,0).multiplyScalar(Z0);
+const times=['2 h','16 h','5 days','6 weeks','11 months','9 years','72 years'];
+const $lv=document.getElementById('lv'),$sc=document.getElementById('sc'),$pt=document.getElementById('pt');
+addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
+function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;if(w>700)cam.setViewOffset(w,h,-w*.17,0,w,h);else cam.setViewOffset(w,h,0,h*.27,w,h);cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+const v=new T.Vector3(),q=new T.Vector3(),inv=new T.Matrix4();
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
+ if(kick>0){kick-=dt;speed+=(-2.2-speed)*dt*5}else speed+=(target-speed)*dt*1.2;
+ if(!reduce)phase+=speed*dt;
+ if(phase<0){phase=0;speed=Math.max(speed,0)}
+ const whole=Math.floor(phase),frac=phase-whole;
+ if(whole!==lvShown){lvShown=whole;$lv.textContent='Level '+(whole+1);$sc.textContent='1 : '+(2**whole);$pt.textContent=times[Math.min(whole,times.length-1)]}
+ const Z=Z0*Math.pow(1/K,frac);
+ root.scale.setScalar(Z);root.position.copy(P).multiplyScalar(-Z);
+ // per level state: 0 = printing its child, 1 = being printed, 2 = idea only, 3+ hidden
+ for(let i=0;i<N;i++){
+  const p=lv[i],printH=(i===0)?H*K*frac:(i===1?0:H*K);
+  p.g.visible=i<=2;
+  // gantry rides at the top of the current print; toolhead sweeps across it
+  p.gantry.position.y=BED.y+printH+58;
+  const sweep=Math.sin(t*(3.1+i*.4)+i)*55*K*1.6;
+  p.head.position.x=BED.x+sweep;
+  p.bed.position.z=Math.sin(t*2.3+i*1.7)*18;
+  const isPrinting=i===1, isIdea=i===2;
+  for(const o of p.solid){o.visible=!isIdea}
+  p.fil.visible=!isIdea;p.sh.visible=!isIdea;
+  p.ghost.visible=isPrinting||isIdea;
+  for(const k of ['shell','dark','bed','acc','scr'])p.m[k].clippingPlanes=isPrinting?[below]:null;
+  p.m.ghost.clippingPlanes=isPrinting?[above]:null;
+  p.m.ghost.opacity=isIdea?.25:.6;
+ }
+ S.updateMatrixWorld();
+ // ghost lines follow their solid parts
+ for(let i=0;i<3;i++){const p=lv[i];if(!p.ghost.visible)continue;inv.copy(p.ghost.matrixWorld).invert();for(const l of p.ghost.children)l.matrix.multiplyMatrices(inv,l.userData.src.matrixWorld)}
+ // hot layer plane in world space
+ const c1=lv[1].g;v.set(0,H*frac,0);c1.localToWorld(v);
+ below.constant=v.y;above.constant=-v.y;
+ const s1=Z*K;ring.position.set(v.x+10*s1,v.y,v.z);ring.scale.set(330*s1,270*s1,1);ring.material.opacity=.12+.06*Math.sin(t*20);
+ // nozzle glow
+ lv[0].head.children[1].getWorldPosition(q);nozGlow.position.copy(q);nozGlow.position.y-=12*Z;nozGlow.scale.setScalar(70*Z*(1+.15*Math.sin(t*30)));
+ // camera: slow orbit, breathing, mouse parallax
+ const a=(reduce?0:Math.sin(t*.07)*.45)+mx*.25-.45, D=innerWidth>700?1850:3300, el=.36-my*.12;
+ cam.position.set(TGT.x+Math.sin(a)*D*Math.cos(el),TGT.y+Math.sin(el)*D,TGT.z+Math.cos(a)*D*Math.cos(el));
+ cam.lookAt(TGT);
+ if(!reduce)dust.rotation.y=t*.01,dust.position.y=Math.sin(t*.2)*30;
+ R.render(S,cam);
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(t=>{document.getElementById('load').classList.add('gone');last=t;frame(t)});
+
+// ---------- welcome: the printer prints the form ----------
+const sheet=document.getElementById('sheet'),paper=document.getElementById('paper'),hot=document.getElementById('hot');
+document.getElementById('go').addEventListener('click',()=>{
+ document.getElementById('welcome').classList.add('out');
+ sheet.hidden=false;sheet.classList.add('printing');target=.5;
+ const dur=reduce?1:3200,L=36,t0=performance.now();
+ (function step(now){
+  const k=Math.min(1,(now-t0)/dur),layer=Math.floor(k*L)/L,pct=(1-layer)*100;
+  paper.style.clipPath=`inset(${pct}% 0 0 0 round 16px)`;
+  hot.style.bottom=`calc(${layer*100}% - 2px)`;
+  if(k<1)requestAnimationFrame(step);else{sheet.classList.remove('printing');paper.style.clipPath='none';target=.07;document.getElementById('welcome').hidden=true;document.getElementById('title').focus({preventScroll:true})}
+ })(t0);
+});
+// ---------- form ----------
+const f=document.getElementById('f'),msg=document.getElementById('msg'),btn=document.getElementById('btn');
+const $photos=document.getElementById('photos'),$models=document.getElementById('models'),$prev=document.getElementById('previews');
+let MAXF=5,MAX=15*1048576,live=false;
+fetch('/api/config').then(r=>{if(!r.ok)throw 0;return r.json()}).then(cfg=>{
+ live=true;MAXF=cfg.maxFiles||MAXF;MAX=(cfg.maxTotalMB||15)*1048576;
+ document.getElementById('mf').textContent=MAXF;document.getElementById('mb').textContent=MAX/1048576;
+ if(cfg.turnstileSiteKey){const d=document.getElementById('turnstile');d.hidden=false;d.className='cf-turnstile';d.dataset.sitekey=cfg.turnstileSiteKey;const sc=document.createElement('script');sc.src='https://challenges.cloudflare.com/turnstile/v0/api.js';sc.async=true;document.head.appendChild(sc)}
+}).catch(()=>{});
+async function shrink(file){
+ if(!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type))return file;
+ try{const bmp=await createImageBitmap(file);const k=Math.min(1,2000/Math.max(bmp.width,bmp.height));
+  if(k===1&&file.size<1.5*1048576&&file.type==='image/jpeg')return file;
+  const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.85));
+  if(!blob||blob.size>=file.size)return file;
+  return new File([blob],file.name.replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'})}catch{return file}
+}
+$photos.addEventListener('change',()=>{$prev.innerHTML='';for(const file of $photos.files){const img=document.createElement('img');img.alt=file.name;img.src=URL.createObjectURL(file);$prev.appendChild(img)}});
+f.addEventListener('input',e=>{target=Math.min(.6,target+.03);if(e.target.id==='title'){idea=e.target.value;drawScreen()}});
+setInterval(()=>{if(!sheet.classList.contains('printing'))target+=(.07-target)*.15},400);
+f.addEventListener('submit',async e=>{
+ e.preventDefault();
+ const data=new FormData(f);
+ if(!f.title.value.trim()){msg.textContent='Please give your print a title.';return}
+ if(!f.email.checkValidity()||!f.email.value){msg.textContent='Please enter a valid email address.';return}
+ btn.disabled=true;msg.textContent='Preparing photos…';
+ const files=[...await Promise.all([...$photos.files].map(shrink)),...$models.files];
+ btn.disabled=false;
+ if(files.length>MAXF){msg.textContent=`Please attach at most ${MAXF} photos and files.`;return}
+ let total=0;for(const x of files){total+=x.size;data.append('files',x,x.name)}
+ if(total>MAX){msg.textContent=`Files are too large (${MAX/1048576} MB total). Share a link for bigger files.`;return}
+ btn.disabled=true;msg.textContent='Sending…';
+ try{
+  if(live){const r=await fetch('/api/submit',{method:'POST',body:data});const o=await r.json().catch(()=>({}));if(!r.ok)throw new Error(o.error||'Something went wrong. Please try again.');msg.textContent=o.status==='published'?'Got it. Your suggestion is in. Thank you!':'Almost done. Check your inbox and click the confirmation link. It works for 48 hours.'}
+  else{await new Promise(r=>setTimeout(r,500));msg.textContent='Preview only. Nothing was sent.'}
+  f.reset();$prev.innerHTML='';idea='';drawScreen();
+  kick=1.8;const fl=document.getElementById('flash');if(!reduce){fl.style.opacity=.5;setTimeout(()=>fl.style.opacity=0,160)}
+  setTimeout(()=>{target=.07},2000);
+ }catch(err){msg.textContent=err.message}
+ finally{btn.disabled=false;if(window.turnstile)window.turnstile.reset()}
+});
+}
+</script>
+</body>
+</html>
