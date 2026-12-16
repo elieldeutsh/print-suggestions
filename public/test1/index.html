@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Printer inception 3D</title>
-<meta name="claude:search" content="A real-time 3D scene of a desktop 3D printer printing a smaller copy of itself, which prints a smaller copy, while the camera dives endlessly through the levels. The unprinted part of each copy hangs above the bed as a glowing wireframe, the hot layer glows orange, and dust drifts through a light beam. A welcome screen has a button that makes the printer print the suggestion form onto the page layer by layer, and sending it pulls the camera back out.">
+<meta name="claude:search" content="A real-time 3D scene of a desktop 3D printer printing a smaller copy of itself, which prints a smaller copy, while the camera dives endlessly through the levels. The unprinted part of each copy hangs above the bed as a glowing wireframe, the hot layer glows orange, and dust drifts through a light beam. A welcome screen has a button that makes the printer print the suggestion form onto the page. Each answer adds layers to the print, the material choice changes the plastic, inside or outside changes the light, and scrapping the form flings the half-done print out as purge blobs.">
 <meta name="description" content="Suggest a 3D print to the3dhusband.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -59,6 +59,7 @@ input[type=file]{font-size:14px}
 #welcome{transition:opacity .5s,transform .5s}#welcome.out{opacity:0;transform:translateY(-12px);pointer-events:none}
 #go{margin-top:20px;font-size:18px;padding:14px 24px}
 @media(max-width:700px){.sheet{top:auto;height:72vh;left:12px;right:12px;width:auto}.row{grid-template-columns:minmax(0,1fr)}}
+.acts{display:flex;gap:10px;flex-wrap:wrap}.ghostbtn{background:transparent;color:var(--ink);border:1px solid var(--line)}
 </style>
 </head>
 <body class="bars">
@@ -81,6 +82,16 @@ input[type=file]{font-size:14px}
 <label class="pill"><input type="radio" name="kind" value="suggestion" checked> An idea or a link</label>
 <label class="pill"><input type="radio" name="kind" value="upload"> My own model file</label></fieldset>
 <label>What should I print? <span class="req">*</span><input id="title" name="title" maxlength="120" placeholder="For example, a smaller printer" autocomplete="off"></label>
+<fieldset id="matset"><legend>Material <span class="hint">pick one, or leave it to me</span></legend>
+<label class="pill"><input type="radio" name="mat" value="PLA"> PLA</label>
+<label class="pill"><input type="radio" name="mat" value="PETG"> PETG</label>
+<label class="pill"><input type="radio" name="mat" value="Silk PLA"> Silk PLA</label>
+<label class="pill"><input type="radio" name="mat" value="TPU"> TPU</label>
+<label class="pill"><input type="radio" name="mat" value="ASA"> ASA</label></fieldset>
+<fieldset><legend>Where will it live?</legend>
+<label class="pill"><input type="radio" name="where" value="Inside"> Inside</label>
+<label class="pill"><input type="radio" name="where" value="Outside"> Outside</label></fieldset>
+<p class="hint" id="warn" style="margin:0" hidden>PLA can soften in summer sun. PETG or ASA hold up better outside.</p>
 <label>Describe it<textarea id="description" name="description" rows="3" maxlength="5000" placeholder="What is it for, what size, what colour"></textarea></label>
 <label>Links <span class="hint">one per line</span><textarea id="links" name="links" rows="2" maxlength="2000" placeholder="https://"></textarea></label>
 <label>Photos<input type="file" id="photos" accept="image/*" multiple></label>
@@ -92,13 +103,13 @@ input[type=file]{font-size:14px}
 <label>Email <span class="req">*</span> <span class="hint">one confirmation link</span><input id="email" name="email" type="email" maxlength="200" autocomplete="email"></label>
 <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
 <div id="turnstile" hidden></div>
-<button type="submit" id="btn">Send it</button>
+<div class="acts"><button type="submit" id="btn">Send it</button><button type="button" class="ghostbtn" id="scrap">Scrap it</button></div>
 <p id="msg" role="status"></p>
 </form>
 </div>
 <div class="hot" id="hot"><i></i></div>
 </div>
-<div class="hud"><b id="lv">Level 1</b>scale <span class="sc" id="sc">1 : 1</span> · print time <span id="pt">2 h</span></div>
+<div class="hud"><b id="lv">Level 1</b><span id="hl" style="color:inherit">scale <span class="sc" id="sc">1 : 1</span> · print time <span id="pt">2 h</span></span><span id="hb" hidden style="color:inherit"></span></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
@@ -164,12 +175,12 @@ function buildPrinter(m){
  const gantry=new T.Group();g.add(gantry);
  add(G.arm,m.shell,10,0,-80,gantry);
  const head=new T.Group();gantry.add(head);
- add(G.head,m.shell,0,0,-48,head);add(G.noz,m.acc,0,-47,-40,head).rotation.x=Math.PI;
+ add(G.head,m.shell,0,0,-22,head);add(G.noz,m.acc,0,-47,0,head).rotation.x=Math.PI;
  const bed=new T.Group();g.add(bed);
  add(G.bed,m.bed,BED.x,BED.y-4,0,bed);
  const sp=add(G.spool,m.acc,-140,500,-80);sp.rotation.y=Math.PI/2;add(G.hub,m.dark,-140,500,-80).rotation.z=Math.PI/2;
  // filament
- const fil=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-140,450,-60),new T.Vector3(-60,420,-30),new T.Vector3(0,300,-40)]),20,2.2,6),m.acc);g.add(fil);
+ const fil=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-140,450,-60),new T.Vector3(-60,420,-30),new T.Vector3(0,300,-20)]),20,2.2,6),m.acc);g.add(fil);
  // ghost wireframe copy of every solid part
  const ghost=new T.Group();
  for(const o of solid){const l=new T.LineSegments(new T.EdgesGeometry(o.geometry,25),m.ghost);o.updateMatrixWorld();l.matrixAutoUpdate=false;ghost.add(l);l.userData.src=o}
@@ -205,33 +216,100 @@ const dust=new T.Points(dg,new T.PointsMaterial({size:5,map:glowTex,color:0x9fe9
 // clipping planes for the copy being printed
 const below=new T.Plane(new T.Vector3(0,-1,0),0), above=new T.Plane(new T.Vector3(0,1,0),0);
 
-// ---------- dive ----------
+// ---------- dive and build ----------
 let phase=0,speed=.07,target=.07,kick=0,last=performance.now(),mx=0,my=0,lvShown=-1;
+let mode='dive',prog=0,rv=0,zf=0,ts=0,shot=0,shotT=0,finishing=false;
 const Z0=1, TGT=new T.Vector3(10-P.x,(H/2)-P.y+10,0).multiplyScalar(Z0);
+const LAYERS=120;
 const times=['2 h','16 h','5 days','6 weeks','11 months','9 years','72 years'];
 const $lv=document.getElementById('lv'),$sc=document.getElementById('sc'),$pt=document.getElementById('pt');
 addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5},{passive:true});
 function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;if(w>700)cam.setViewOffset(w,h,-w*.17,0,w,h);else cam.setViewOffset(w,h,0,h*.27,w,h);cam.updateProjectionMatrix()}
 addEventListener('resize',size);size();
-const v=new T.Vector3(),q=new T.Vector3(),inv=new T.Matrix4();
+const v=new T.Vector3(),q=new T.Vector3(),inv=new T.Matrix4(),tg=new T.Vector3().copy(TGT),tmpT=new T.Vector3();
+
+// real toolpath on one layer, child-local mm: outer perimeter, then zigzag infill that turns 90 degrees each layer
+function toolpath(layer,u,out){
+ const X=150,Zd=120;
+ if(u<.32){const d=u/.32*1080;
+  if(d<300)out.set(-X+d,0,-Zd);else if(d<540)out.set(X,0,-Zd+(d-300));else if(d<840)out.set(X-(d-540),0,Zd);else out.set(-X,0,Zd-(d-840));return out}
+ const n=11,w=(u-.32)/.68*n,i=Math.min(n-1,Math.floor(w)),f=w-i,dir=i%2?-1:1;
+ if(layer%2){const z=-Zd+10+i*(2*Zd-20)/(n-1);out.set(dir*(-X+10+f*(2*X-20)),0,z)}
+ else{const x=-X+10+i*(2*X-20)/(n-1);out.set(x,0,dir*(-Zd+10+f*(2*Zd-20)))}
+ return out;
+}
+// glowing extrusion trail on the current layer
+const TN=90,tpos=new Float32Array(TN*3),tgeo=new T.BufferGeometry();tgeo.setAttribute('position',new T.BufferAttribute(tpos,3));
+const trail=new T.Line(tgeo,new T.LineBasicMaterial({color:0xffa060,transparent:true,opacity:.95,blending:T.AdditiveBlending,depthWrite:false}));
+lv[1].g.add(trail);
+// last finished layer outline, slightly cooler
+const opos=new Float32Array(5*3),ogeo=new T.BufferGeometry();ogeo.setAttribute('position',new T.BufferAttribute(opos,3));
+const outline=new T.Line(ogeo,new T.LineBasicMaterial({color:0xff6a2b,transparent:true,opacity:.6,depthWrite:false}));lv[1].g.add(outline);
+
+// camera shots while building, like a timelapse rig moving around the printer
+const SHOTS=[{a:-.45,el:.36,D:1850,c:0},{a:1.05,el:.16,D:1150,c:1},{a:-1.35,el:.55,D:1250,c:1},{a:-.1,el:1.2,D:1100,c:1},{a:.35,el:.04,D:900,c:1},{a:-.8,el:.3,D:1500,c:0}];
+const camS={a:-.45,el:.36,D:1850,c:0};
+
+// materials and setting
+const MATS={PLA:{c:0xf1ede4,r:.6,m:0,cc:0},PETG:{c:0x2ec4b6,r:.1,m:0,cc:1},'Silk PLA':{c:0xd9a441,r:.22,m:.8,cc:.6},TPU:{c:0x2d2d33,r:.95,m:0,cc:0},ASA:{c:0xe7e9ea,r:.42,m:0,cc:.2}};
+const matT={c:new T.Color(0xf4f7f4),r:.28,m:0,cc:.8},filT=new T.Color(0xff6a2b);
+const ENV={Inside:{bg:0x071215,hs:0xbfe6ee,hg:0x1a2427,hi:2.2,k:0xfff1e0,ki:4.5,beam:1},Outside:{bg:0x8fc3e3,hs:0xeaf6ff,hg:0x5d7a4a,hi:2.6,k:0xfff0cc,ki:7,beam:0}};
+let envT=ENV.Inside;const hemi=S.children.find(o=>o.isHemisphereLight);
+function setMat(name){const M=MATS[name];if(!M)return;matT.c.setHex(M.c);matT.r=M.r;matT.m=M.m;matT.cc=M.cc;filT.setHex(name==='PLA'?0xff6a2b:M.c)}
+const cT=new T.Color();
+function easeEnv(k){
+ S.background.lerp(cT.setHex(envT.bg),k);S.fog.color.copy(S.background);
+ hemi.color.lerp(cT.setHex(envT.hs),k);hemi.groundColor.lerp(cT.setHex(envT.hg),k);hemi.intensity+=(envT.hi-hemi.intensity)*k;
+ key.color.lerp(cT.setHex(envT.k),k);key.intensity+=(envT.ki-key.intensity)*k;
+ beam.material.opacity=1;beam.visible=envT.beam>0||S.background.r<.2;dust.material.opacity+=((envT.beam?.55:.15)-dust.material.opacity)*k;
+ const sh=lv[1].m.shell;sh.color.lerp(matT.c,k);sh.roughness+=(matT.r-sh.roughness)*k;sh.metalness+=(matT.m-sh.metalness)*k;sh.clearcoat+=(matT.cc-sh.clearcoat)*k;
+ const ac=lv[0].m.acc;ac.color.lerp(filT,k);ac.emissive.lerp(filT,k);
+}
+
+// purge blobs, flung out when the form is scrapped
+const poopGeo=new T.TorusKnotGeometry(1,.38,64,10,2,3),poops=[];
+function scrapPrint(){
+ const s1=root.scale.x*K,col=lv[1].m.shell.color.clone();
+ v.set(0,Math.max(rv,.05)*H*.5,0);lv[1].g.localToWorld(v);
+ const n=reduce?0:10;
+ for(let i=0;i<n;i++){
+  const m=new T.Mesh(poopGeo,new T.MeshPhysicalMaterial({color:i%3?col:lv[0].m.acc.color.clone(),roughness:.35,clearcoat:.6,transparent:true}));
+  m.position.copy(v).add(tmpT.set((Math.random()-.5)*80*s1,Math.random()*60*s1,(Math.random()-.5)*60*s1));
+  m.scale.setScalar((55+Math.random()*45)*s1);
+  m.userData={vel:new T.Vector3(260+Math.random()*420,380+Math.random()*420,(Math.random()-.5)*500).multiplyScalar(s1),spin:new T.Vector3(Math.random()*8,Math.random()*8,Math.random()*8),life:2.6};
+  S.add(m);poops.push(m);
+ }
+ rv=0;prog=0;
+}
+
 function frame(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
- if(kick>0){kick-=dt;speed+=(-2.2-speed)*dt*5}else speed+=(target-speed)*dt*1.2;
- if(!reduce)phase+=speed*dt;
- if(phase<0){phase=0;speed=Math.max(speed,0)}
- const whole=Math.floor(phase),frac=phase-whole;
- if(whole!==lvShown){lvShown=whole;$lv.textContent='Level '+(whole+1);$sc.textContent='1 : '+(2**whole);$pt.textContent=times[Math.min(whole,times.length-1)]}
- const Z=Z0*Math.pow(1/K,frac);
+ if(mode==='dive'){
+  if(kick>0){kick-=dt;speed+=(-2.2-speed)*dt*5}else speed+=(target-speed)*dt*1.2;
+  if(!reduce)phase+=speed*dt;
+  if(phase<0){phase=0;speed=Math.max(speed,0)}
+  zf=phase-Math.floor(phase);rv=zf;
+ }else{
+  if(finishing){rv+=(1-rv)*Math.min(1,dt*2.5);zf+=(1-zf)*Math.min(1,dt*1.2);
+   if(zf>.985){phase=Math.floor(phase)+1;zf=0;rv=0;mode='dive';finishing=false;speed=.07;target=.07}}
+  else{zf+=(0-zf)*Math.min(1,dt*2);rv+=(prog-rv)*Math.min(1,dt*1.8)}
+ }
+ const whole=Math.floor(phase);
+ const $hl=document.getElementById('hl'),$hb=document.getElementById('hb');$hl.hidden=mode==='build';$hb.hidden=mode!=='build';
+ if(mode==='build'){const L=Math.round(rv*LAYERS);$lv.textContent='Layer '+L;$hb.textContent='of '+LAYERS+' · '+Math.round(rv*100)+'% printed';lvShown=-1}
+ else if(whole!==lvShown){lvShown=whole;$lv.textContent='Level '+(whole+1);$sc.textContent='1 : '+(2**whole);$pt.textContent=times[Math.min(whole,times.length-1)]}
+ const Z=Z0*Math.pow(1/K,zf);
  root.scale.setScalar(Z);root.position.copy(P).multiplyScalar(-Z);
- // per level state: 0 = printing its child, 1 = being printed, 2 = idea only, 3+ hidden
+ // toolpath for the printer that is printing (level 0)
+ if(!reduce)ts+=dt*(mode==='build'?.55:1.1);if(ts>=1)ts-=1;
+ const layer=Math.floor(rv*LAYERS);
+ toolpath(layer,ts,q);
  for(let i=0;i<N;i++){
-  const p=lv[i],printH=(i===0)?H*K*frac:(i===1?0:H*K);
+  const p=lv[i],printH=(i===0)?H*K*rv:(i===1?0:H*K);
   p.g.visible=i<=2;
-  // gantry rides at the top of the current print; toolhead sweeps across it
   p.gantry.position.y=BED.y+printH+58;
-  const sweep=Math.sin(t*(3.1+i*.4)+i)*55*K*1.6;
-  p.head.position.x=BED.x+sweep;
-  p.bed.position.z=Math.sin(t*2.3+i*1.7)*18;
+  if(i===0){p.head.position.x=BED.x+q.x*K;p.bed.position.z=-q.z*K}
+  else{p.head.position.x=BED.x+Math.sin(t*(3.1+i*.4)+i)*60*K;p.bed.position.z=Math.sin(t*2.3+i*1.7)*18}
   const isPrinting=i===1, isIdea=i===2;
   for(const o of p.solid){o.visible=!isIdea}
   p.fil.visible=!isIdea;p.sh.visible=!isIdea;
@@ -240,19 +318,29 @@ function frame(now){
   p.m.ghost.clippingPlanes=isPrinting?[above]:null;
   p.m.ghost.opacity=isIdea?.25:.6;
  }
+ // extrusion trail and last layer outline at the current layer height (child-local)
+ const yL=rv*H+1;
+ for(let k=0;k<TN;k++){toolpath(layer,ts*k/(TN-1),tmpT);tpos[k*3]=tmpT.x;tpos[k*3+1]=yL;tpos[k*3+2]=tmpT.z}
+ tgeo.attributes.position.needsUpdate=true;trail.visible=rv>.002&&rv<.999;
+ const yo=Math.max(0,yL-H/LAYERS);[[-150,-120],[150,-120],[150,120],[-150,120],[-150,-120]].forEach(([x,z],k)=>{opos[k*3]=x;opos[k*3+1]=yo;opos[k*3+2]=z});ogeo.attributes.position.needsUpdate=true;outline.visible=trail.visible;
  S.updateMatrixWorld();
- // ghost lines follow their solid parts
  for(let i=0;i<3;i++){const p=lv[i];if(!p.ghost.visible)continue;inv.copy(p.ghost.matrixWorld).invert();for(const l of p.ghost.children)l.matrix.multiplyMatrices(inv,l.userData.src.matrixWorld)}
- // hot layer plane in world space
- const c1=lv[1].g;v.set(0,H*frac,0);c1.localToWorld(v);
+ const c1=lv[1].g;v.set(0,H*rv,0);c1.localToWorld(v);
  below.constant=v.y;above.constant=-v.y;
- const s1=Z*K;ring.position.set(v.x+10*s1,v.y,v.z);ring.scale.set(330*s1,270*s1,1);ring.material.opacity=.12+.06*Math.sin(t*20);
- // nozzle glow
- lv[0].head.children[1].getWorldPosition(q);nozGlow.position.copy(q);nozGlow.position.y-=12*Z;nozGlow.scale.setScalar(70*Z*(1+.15*Math.sin(t*30)));
- // camera: slow orbit, breathing, mouse parallax
- const a=(reduce?0:Math.sin(t*.07)*.45)+mx*.25-.45, D=innerWidth>700?1850:3300, el=.36-my*.12;
- cam.position.set(TGT.x+Math.sin(a)*D*Math.cos(el),TGT.y+Math.sin(el)*D,TGT.z+Math.cos(a)*D*Math.cos(el));
- cam.lookAt(TGT);
+ const s1=Z*K;ring.position.set(v.x+10*s1,v.y,v.z);ring.scale.set(310*s1,250*s1,1);ring.material.opacity=.08+.04*Math.sin(t*20);
+ lv[0].head.children[1].getWorldPosition(tmpT);nozGlow.position.copy(tmpT);nozGlow.position.y-=12*Z;nozGlow.scale.setScalar(60*Z*(1+.15*Math.sin(t*30)));
+ // purge blobs
+ for(let i=poops.length-1;i>=0;i--){const m=poops[i],u=m.userData;u.vel.y-=1500*dt*Z*K;m.position.addScaledVector(u.vel,dt);m.rotation.x+=u.spin.x*dt;m.rotation.y+=u.spin.y*dt;u.life-=dt;m.material.opacity=Math.min(1,u.life);if(u.life<=0){S.remove(m);m.material.dispose();poops.splice(i,1)}}
+ easeEnv(Math.min(1,dt*2));
+ // camera
+ const wide=innerWidth>700;
+ if(mode==='build'&&!reduce){shotT+=dt;if(shotT>5.5){shotT=0;shot=(shot+1)%SHOTS.length}}
+ const sh=mode==='build'?SHOTS[shot]:{a:(reduce?0:Math.sin(t*.07)*.45)-.45,el:.36,D:1850,c:0};
+ const kk=Math.min(1,dt*1.4);camS.a+=(sh.a-camS.a)*kk;camS.el+=(sh.el-camS.el)*kk;camS.D+=(sh.D-camS.D)*kk;camS.c+=(sh.c-camS.c)*kk;
+ tg.copy(TGT).lerp(tmpT.set(v.x,v.y,v.z),camS.c*.85);
+ const a=camS.a+mx*.25,el=camS.el-my*.12,D=camS.D*(wide?1:1.75);
+ cam.position.set(tg.x+Math.sin(a)*D*Math.cos(el),tg.y+Math.sin(el)*D,tg.z+Math.cos(a)*D*Math.cos(el));
+ cam.lookAt(tg);
  if(!reduce)dust.rotation.y=t*.01,dust.position.y=Math.sin(t*.2)*30;
  R.render(S,cam);
  requestAnimationFrame(frame);
@@ -263,13 +351,13 @@ requestAnimationFrame(t=>{document.getElementById('load').classList.add('gone');
 const sheet=document.getElementById('sheet'),paper=document.getElementById('paper'),hot=document.getElementById('hot');
 document.getElementById('go').addEventListener('click',()=>{
  document.getElementById('welcome').classList.add('out');
- sheet.hidden=false;sheet.classList.add('printing');target=.5;
+ sheet.hidden=false;sheet.classList.add('printing');mode='build';prog=.02;shot=0;shotT=0;
  const dur=reduce?1:3200,L=36,t0=performance.now();
  (function step(now){
   const k=Math.min(1,(now-t0)/dur),layer=Math.floor(k*L)/L,pct=(1-layer)*100;
   paper.style.clipPath=`inset(${pct}% 0 0 0 round 16px)`;
   hot.style.bottom=`calc(${layer*100}% - 2px)`;
-  if(k<1)requestAnimationFrame(step);else{sheet.classList.remove('printing');paper.style.clipPath='none';target=.07;document.getElementById('welcome').hidden=true;document.getElementById('title').focus({preventScroll:true})}
+  if(k<1)requestAnimationFrame(step);else{sheet.classList.remove('printing');paper.style.clipPath='none';document.getElementById('welcome').hidden=true;document.getElementById('title').focus({preventScroll:true})}
  })(t0);
 });
 // ---------- form ----------
@@ -292,11 +380,21 @@ async function shrink(file){
   return new File([blob],file.name.replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'})}catch{return file}
 }
 $photos.addEventListener('change',()=>{$prev.innerHTML='';for(const file of $photos.files){const img=document.createElement('img');img.alt=file.name;img.src=URL.createObjectURL(file);$prev.appendChild(img)}});
-f.addEventListener('input',e=>{target=Math.min(.6,target+.03);if(e.target.id==='title'){idea=e.target.value;drawScreen()}});
-setInterval(()=>{if(!sheet.classList.contains('printing'))target+=(.07-target)*.15},400);
+const W={title:2,description:1.5,links:1,photos:1,models:1,mat:1,where:1,name:.5,instagram:.5,email:1.5};
+const WT=Object.values(W).reduce((x,y)=>x+y,0);
+function filled(k){if(k==='photos')return $photos.files.length>0;if(k==='models')return $models.files.length>0;if(k==='mat'||k==='where')return !!f.querySelector(`input[name=${k}]:checked`);if(k==='email')return f.email.checkValidity()&&!!f.email.value;return !!f[k].value.trim()}
+function react(){let sc=0;for(const k in W)if(filled(k))sc+=W[k];prog=Math.max(.02,Math.min(.95,sc/WT));
+ const m=f.querySelector('input[name=mat]:checked'),w=f.querySelector('input[name=where]:checked');
+ if(m)setMat(m.value);envT=ENV[w?w.value:'Inside'];
+ document.getElementById('warn').hidden=!(w&&w.value==='Outside'&&m&&/PLA/.test(m.value));}
+f.addEventListener('input',e=>{if(e.target.id==='title'){idea=e.target.value;drawScreen()}react()});
+f.addEventListener('change',react);
+document.getElementById('scrap').addEventListener('click',()=>{scrapPrint();f.reset();$prev.innerHTML='';idea='';drawScreen();envT=ENV.Inside;setMat('PLA');matT.c.setHex(0xf4f7f4);matT.r=.28;matT.cc=.8;document.getElementById('warn').hidden=true;msg.textContent='Scrapped. The printer threw it out the back. Start again whenever you like.';prog=.02});
+
 f.addEventListener('submit',async e=>{
  e.preventDefault();
  const data=new FormData(f);
+ {const extra=['mat','where'].map(k=>data.get(k)).filter(Boolean);data.delete('mat');data.delete('where');if(extra.length)data.set('description',(data.get('description')||'')+'\n\nMaterial / use: '+extra.join(', '))}
  if(!f.title.value.trim()){msg.textContent='Please give your print a title.';return}
  if(!f.email.checkValidity()||!f.email.value){msg.textContent='Please enter a valid email address.';return}
  btn.disabled=true;msg.textContent='Preparing photos…';
@@ -309,9 +407,8 @@ f.addEventListener('submit',async e=>{
  try{
   if(live){const r=await fetch('/api/submit',{method:'POST',body:data});const o=await r.json().catch(()=>({}));if(!r.ok)throw new Error(o.error||'Something went wrong. Please try again.');msg.textContent=o.status==='published'?'Got it. Your suggestion is in. Thank you!':'Almost done. Check your inbox and click the confirmation link. It works for 48 hours.'}
   else{await new Promise(r=>setTimeout(r,500));msg.textContent='Preview only. Nothing was sent.'}
-  f.reset();$prev.innerHTML='';idea='';drawScreen();
-  kick=1.8;const fl=document.getElementById('flash');if(!reduce){fl.style.opacity=.5;setTimeout(()=>fl.style.opacity=0,160)}
-  setTimeout(()=>{target=.07},2000);
+  f.reset();$prev.innerHTML='';idea='';drawScreen();setTimeout(()=>{if(mode==='dive'){mode='build';prog=.02}},2600);
+  prog=1;finishing=true;const fl=document.getElementById('flash');if(!reduce){fl.style.opacity=.35;setTimeout(()=>fl.style.opacity=0,160)}
  }catch(err){msg.textContent=err.message}
  finally{btn.disabled=false;if(window.turnstile)window.turnstile.reset()}
 });
